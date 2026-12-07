@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="调节组间差距与组内波动，实时观察单因素方差分析表、平方和分解、F 统计量与 p 值的变化。">
+<title>单因素方差分析：组间差距与组内波动</title>
+<style>
+:root{
+  --blue:#14406b;
+  --red:#a32e2e;
+  --red-soft:#faeaea;
+  --orange:#b4552a;
+  --ink:#1d2c3b;
+  --muted:#596a78;
+  --line:#dbe2e8;
+  --pale:#f5f7fa;
+  --white:#ffffff;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--white);
+  color:var(--ink);
+  font:15px/1.6 "Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+main{max-width:1420px;margin:0 auto;padding:20px 28px 28px}
+p{margin:0}
+math{font-family:"STIX Two Math","Cambria Math",serif;font-size:1.08em}
+button,input,select{font:inherit;color:var(--ink)}
+button,input[type=number],select{
+  border:1px solid #b4c2ce;
+  background:var(--white);
+  border-radius:4px;
+  min-height:36px;
+  padding:4px 10px;
+}
+button{cursor:pointer;touch-action:manipulation;transition:background .12s ease,border-color .12s ease}
+button:hover:not(:disabled){border-color:var(--blue);background:#edf3f8}
+button:disabled{opacity:.45;cursor:default}
+input[type=number]{width:82px;font-variant-numeric:tabular-nums}
+input[type=range]{display:block;width:100%;accent-color:var(--blue);margin:7px 0 0;cursor:pointer}
+:focus-visible{outline:2.5px solid #3c82c4;outline-offset:2px}
+
+/* Header */
+.page-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px 24px;flex-wrap:wrap;margin-bottom:4px}
+h1{margin:0;color:var(--blue);font-size:27px;line-height:1.25;letter-spacing:-0.01em}
+.lead{color:var(--muted);font-size:15px;margin-bottom:16px}
+
+/* Control Rail */
+.controls{
+  display:grid;
+  grid-template-columns:auto 1fr 1fr auto;
+  gap:14px 22px;
+  padding:12px 16px;
+  background:var(--pale);
+  border:1px solid var(--line);
+  border-radius:5px;
+  align-items:start;
+  margin-bottom:16px;
+}
+.field{min-width:0}
+.field-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.field label,.field-title{font-size:13.5px;font-weight:600;color:var(--ink)}
+.preset-group{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.preset-btn{
+  min-height:34px;padding:4px 11px;font-size:13.5px;
+  background:var(--white);border:1px solid #b4c2ce;color:var(--ink);
+}
+.preset-btn[aria-pressed=true]{
+  background:var(--blue);border-color:var(--blue);color:var(--white);font-weight:500;
+}
+.preset-btn[aria-pressed=true]:hover{background:#1c5287;border-color:#1c5287}
+.slider-meta{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.unit-tag{font-size:13px;color:var(--muted)}
+.slider-hint{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4}
+.right-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.mini-field{display:grid;gap:5px}
+.reset-btn{font-size:13.5px;color:var(--muted);white-space:nowrap}
+
+/* Main Workspace */
+.stage{
+  display:grid;
+  grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);
+  gap:26px;
+  align-items:start;
+}
+.panel-top{
+  display:flex;justify-content:space-between;align-items:baseline;
+  gap:10px 16px;flex-wrap:wrap;margin-bottom:6px;
+}
+h2{margin:0;font-size:17px;color:var(--blue);font-weight:600}
+.sub-caption{font-size:13px;color:var(--muted)}
+.toggle-inline{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:13px;color:var(--ink);cursor:pointer;user-select:none;
+}
+.toggle-inline input{margin:0;accent-color:var(--blue);width:15px;height:15px}
+
+/* SVG Charts */
+.chart{display:block;width:100%;overflow:visible}
+#dot-chart{height:368px}
+#f-chart{height:186px}
+.chart text{font:12.5px "Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;fill:var(--muted)}
+.chart .axis-line{stroke:#7c8d9d;stroke-width:1.1}
+.chart .grid-line{stroke:#e7edf2;stroke-width:1}
+.chart .grand-mean{stroke:#738494;stroke-width:1.3;stroke-dasharray:5 4}
+.chart .group-mean{stroke:var(--red);stroke-width:3;stroke-linecap:round}
+.chart .obs-dot{fill:var(--blue);cursor:pointer;transition:r .1s ease}
+.chart .obs-dot:hover{fill:#2463a3}
+.chart .obs-dot.selected{fill:var(--orange);stroke:var(--white);stroke-width:1.5}
+.chart .decomp-between{stroke:var(--orange);stroke-width:2.4}
+.chart .decomp-within{stroke:var(--blue);stroke-width:2.4}
+.chart .decomp-total{stroke:#465564;stroke-width:1.3;stroke-dasharray:3 3}
+.chart .f-curve{fill:none;stroke:var(--blue);stroke-width:2.2}
+.chart .crit-line{stroke:var(--red);stroke-width:1.5;stroke-dasharray:4 4}
+.chart .obs-f-line{stroke:var(--ink);stroke-width:2}
+.chart .obs-f-line.rejected{stroke:var(--red)}
+.chart .label-red{fill:var(--red);font-weight:600}
+.chart .label-blue{fill:var(--blue);font-weight:600}
+.chart .label-orange{fill:var(--orange);font-weight:600}
+.chart .label-ink{fill:var(--ink);font-weight:600}
+
+.chart-foot{
+  margin-top:6px;padding:7px 11px;border-left:3px solid var(--blue);
+  background:var(--pale);font-size:13.5px;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.chart-foot .muted{color:var(--muted)}
+.chart-foot strong{color:var(--blue)}
+.chart-foot .c-orange{color:var(--orange);font-weight:600}
+.chart-foot .c-blue{color:var(--blue);font-weight:600}
+
+/* Right Analysis Column */
+.verdict-strip{
+  display:flex;align-items:baseline;justify-content:space-between;
+  gap:10px 18px;flex-wrap:wrap;
+  padding:10px 14px;border-radius:5px;
+  border:1px solid var(--line);background:var(--pale);
+  margin-bottom:12px;font-variant-numeric:tabular-nums;
+}
+.verdict-strip.is-reject{background:var(--red-soft);border-color:#e5baba}
+.verdict-strip.is-keep{background:var(--pale);border-color:var(--line)}
+.kpi-group{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
+.kpi{display:flex;align-items:baseline;gap:6px}
+.kpi-label{font-size:13px;color:var(--muted)}
+.kpi-val{font-size:23px;font-weight:700;color:var(--blue);line-height:1.15}
+.verdict-strip.is-reject .kpi-val.f-val{color:var(--red)}
+.kpi-sub{font-size:15px;font-weight:600;color:var(--ink)}
+.decision-pill{
+  font-size:14px;font-weight:700;padding:3px 10px;border-radius:3px;
+  white-space:nowrap;
+}
+.decision-pill.reject{background:var(--red);color:var(--white)}
+.decision-pill.keep{background:#dce5ee;color:var(--blue)}
+
+/* ANOVA Table */
+.anova-table{
+  width:100%;border-collapse:collapse;font-size:13.5px;
+  font-variant-numeric:tabular-nums;margin-bottom:10px;
+}
+.anova-table th,.anova-table td{
+  padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);
+}
+.anova-table th:first-child,.anova-table td:first-child{text-align:left;padding-left:2px}
+.anova-table th{
+  font-weight:600;color:var(--muted);border-top:1.5px solid var(--ink);
+  border-bottom:1px solid var(--ink);font-size:12.5px;
+}
+.anova-table tr.total-row td{border-bottom:1.5px solid var(--ink);color:var(--muted)}
+.anova-table td.hl-between{color:var(--orange);font-weight:600}
+.anova-table td.hl-within{color:var(--blue);font-weight:600}
+.anova-table td.hl-f{font-weight:700;color:var(--ink)}
+.anova-table td.hl-f.rejected{color:var(--red)}
+
+/* Proportion Bar for S_T = S_A + S_E */
+.share-wrap{margin-bottom:14px}
+.share-head{
+  display:flex;justify-content:space-between;font-size:12.5px;
+  color:var(--muted);margin-bottom:4px;font-variant-numeric:tabular-nums;
+}
+.share-head strong.c-orange{color:var(--orange)}
+.share-head strong.c-blue{color:var(--blue)}
+.share-bar{
+  display:flex;height:9px;border-radius:4px;overflow:hidden;
+  background:#e6edf3;
+}
+.share-seg-a{background:var(--orange);transition:width .08s linear}
+.share-seg-e{background:var(--blue);transition:width .08s linear}
+.f-box{border-top:1px solid var(--line);padding-top:10px}
+
+/* Collapsible Notes */
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:12px;font-size:14px}
+summary{cursor:pointer;color:var(--blue);font-weight:600;width:fit-content}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;margin-top:10px}
+.detail-grid h3{font-size:14.5px;color:var(--blue);margin:0 0 6px}
+.detail-grid p{color:var(--ink);margin-bottom:6px}
+.formula-line{font-size:17px;color:var(--blue);margin:8px 0;overflow-x:auto}
+noscript{display:block;color:var(--red);margin:14px 0}
+
+@media(max-width:1020px){
+  .controls{grid-template-columns:1fr 1fr}
+  .stage{grid-template-columns:1fr;gap:20px}
+  #dot-chart{height:310px}
+}
+@media(max-width:620px){
+  main{padding:14px 14px 22px}
+  h1{font-size:22px}
+  .controls{grid-template-columns:1fr;gap:12px;padding:12px}
+  .detail-grid{grid-template-columns:1fr}
+  .kpi-val{font-size:20px}
+}
+.site-nav{font-size:14px;margin:0 0 10px}.site-nav a{color:var(--blue);text-underline-offset:4px}
+</style>
+</head>
+<body>
+<main>
+  <nav class="site-nav" aria-label="页面导航"><a href="./index.html">← 返回索引</a></nav>
+  <div class="page-head">
+    <h1>单因素方差分析：组间差距与组内波动</h1>
+  </div>
+  <p class="lead">判断多组总体均值是否不全相等，不能只看组均值相差多少，还要拿它和同一组内的随机波动相比。</p>
+
+  <section class="controls" aria-label="案例与缩放控制">
+    <div class="field">
+      <span class="field-title">选择案例</span>
+      <div class="preset-group" role="group" aria-label="案例预设">
+        <button type="button" class="preset-btn" data-preset="sheet" aria-pressed="true">薄板厚度</button>
+        <button type="button" class="preset-btn" data-preset="contrast" aria-pressed="false">甲、乙、丙对比</button>
+        <button type="button" class="preset-btn" data-preset="pack" aria-pressed="false">四种食品包装</button>
+      </div>
+      <p class="slider-hint" id="preset-desc">三台机器各抽 5 块铝合金薄板，测量厚度（cm）。</p>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="between-range">组间差距倍数</label>
+        <div class="slider-meta">
+          <input id="between-num" type="number" min="0" max="2.5" step="0.05" value="1.00" aria-label="组间差距倍数数值">
+          <span class="unit-tag">倍</span>
+        </div>
+      </div>
+      <input id="between-range" type="range" min="0" max="2.5" step="0.05" value="1.00">
+      <p class="slider-hint">只改变组均值间距，各组内部散布（MS<sub>E</sub>）保持不变。</p>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="within-range">组内波动倍数</label>
+        <div class="slider-meta">
+          <input id="within-num" type="number" min="0.2" max="5" step="0.05" value="1.00" aria-label="组内波动倍数数值">
+          <span class="unit-tag">倍</span>
+        </div>
+      </div>
+      <input id="within-range" type="range" min="0.2" max="5" step="0.05" value="1.00">
+      <p class="slider-hint">只放大或缩小同组离散度，各组均值（MS<sub>A</sub>）保持不变。</p>
+    </div>
+
+    <div class="right-controls">
+      <div class="mini-field">
+        <label for="alpha-select" class="field-title">显著性水平 α</label>
+        <select id="alpha-select">
+          <option value="0.1">0.10</option>
+          <option value="0.05" selected>0.05</option>
+          <option value="0.01">0.01</option>
+        </select>
+      </div>
+      <button id="reset-explore" class="reset-btn" type="button">恢复原始数据</button>
+    </div>
+  </section>
+
+  <div class="stage">
+    <div>
+      <div class="panel-top">
+        <div>
+          <h2>各组观测值与组均值</h2>
+          <p class="sub-caption">蓝点为观测值，红线为组均值，灰虚线为总均值；点击任意观测点可查看偏离拆解。</p>
+        </div>
+        <label class="toggle-inline">
+          <input id="show-decomp" type="checkbox">
+          <span>显示单点偏离拆解</span>
+        </label>
+      </div>
+      <svg id="dot-chart" class="chart" role="img" aria-label="各组观测值、组均值与总均值点图"></svg>
+      <div class="chart-foot" id="dot-foot"></div>
+    </div>
+
+    <div>
+      <div class="verdict-strip is-reject" id="verdict-strip">
+        <div class="kpi-group">
+          <div class="kpi"><span class="kpi-label">F 观测值</span><span class="kpi-val f-val" id="kpi-f">—</span></div>
+          <div class="kpi"><span class="kpi-label" id="kpi-crit-label">临界值</span><span class="kpi-sub" id="kpi-crit">—</span></div>
+          <div class="kpi"><span class="kpi-label">p 值</span><span class="kpi-sub" id="kpi-p">—</span></div>
+        </div>
+        <span class="decision-pill reject" id="decision-pill">拒绝 H₀</span>
+      </div>
+
+      <table class="anova-table" aria-label="单因素方差分析表">
+        <thead>
+          <tr>
+            <th>来源</th>
+            <th>平方和</th>
+            <th>自由度</th>
+            <th>均方</th>
+            <th>F 值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td id="row-factor-name">因素（组间）</td>
+            <td class="hl-between" id="tb-sa">—</td>
+            <td id="tb-dfa">—</td>
+            <td class="hl-between" id="tb-msa">—</td>
+            <td class="hl-f" id="tb-f">—</td>
+          </tr>
+          <tr>
+            <td>误差（组内）</td>
+            <td class="hl-within" id="tb-se">—</td>
+            <td id="tb-dfe">—</td>
+            <td class="hl-within" id="tb-mse">—</td>
+            <td></td>
+          </tr>
+          <tr class="total-row">
+            <td>总计</td>
+            <td id="tb-st">—</td>
+            <td id="tb-dft">—</td>
+            <td></td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="share-wrap">
+        <div class="share-head">
+          <span>总平方和分解：S<sub>T</sub> = S<sub>A</sub> + S<sub>E</sub></span>
+          <span><strong class="c-orange" id="share-a-text">组间 —</strong> · <strong class="c-blue" id="share-e-text">组内 —</strong></span>
+        </div>
+        <div class="share-bar" aria-hidden="true">
+          <div class="share-seg-a" id="share-a-bar" style="width:50%"></div>
+          <div class="share-seg-e" id="share-e-bar" style="width:50%"></div>
+        </div>
+      </div>
+
+      <div class="f-box">
+        <div class="panel-top">
+          <h2 id="f-chart-title">原假设下的参考分布 F(2, 12)</h2>
+          <p class="sub-caption">红色右侧区域为拒绝域（面积 α）</p>
+        </div>
+        <svg id="f-chart" class="chart" role="img" aria-label="F 分布密度曲线与右侧拒绝域"></svg>
+      </div>
+    </div>
+  </div>
+
+  <details>
+    <summary>公式与观察建议</summary>
+    <div class="detail-grid">
+      <div>
+        <h3>单因素方差分析核心量</h3>
+        <div class="formula-line">
+          <math display="inline">
+            <msub><mi>S</mi><mi>T</mi></msub><mo>=</mo>
+            <msub><mi>S</mi><mi>A</mi></msub><mo>+</mo>
+            <msub><mi>S</mi><mi>E</mi></msub><mo>,</mo>
+            <mspace width="1em"/>
+            <mi>F</mi><mo>=</mo>
+            <mfrac>
+              <mrow><msub><mi>S</mi><mi>A</mi></msub><mo>/</mo><mo>(</mo><mi>r</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow>
+              <mrow><msub><mi>S</mi><mi>E</mi></msub><mo>/</mo><mo>(</mo><mi>n</mi><mo>−</mo><mi>r</mi><mo>)</mo></mrow>
+            </mfrac>
+            <mo>=</mo>
+            <mfrac><msub><mi>MS</mi><mi>A</mi></msub><msub><mi>MS</mi><mi>E</mi></msub></mfrac>
+          </math>
+        </div>
+        <p>将「组间差距倍数」设为 k<sub>b</sub>、「组内波动倍数」设为 k<sub>w</sub> 时，各观测点按
+          x′<sub>ij</sub> = x̄ + k<sub>b</sub>(x̄<sub>i·</sub> − x̄) + k<sub>w</sub>(x<sub>ij</sub> − x̄<sub>i·</sub>) 变换，
+          总均值不变，MS<sub>A</sub> 严格按 k<sub>b</sub>² 缩放，MS<sub>E</sub> 严格按 k<sub>w</sub>² 缩放。</p>
+      </div>
+      <div>
+        <h3>观察建议</h3>
+        <p><strong>① 控制变量看结论翻转：</strong>切到「甲、乙、丙对比」，把组内波动倍数从 1.00 缓缓拖到 4.00，观察三根红线一动不动，而 F 值从 40.0 一路滑过临界值 3.89 跌到 2.50，p 值跨过 0.05。</p>
+        <p><strong>② 点击任意蓝点看分解：</strong>勾选“显示单点偏离拆解”或直接点击图上某点，查看总偏离如何拆成橙色组间偏离与蓝色组内偏离。</p>
+        <p><strong>③ 比较不等样本量：</strong>切到「四种食品包装」，观察各组观测个数不同（2, 3, 3, 2）时的加权总均值与自由度变化。</p>
+      </div>
+    </div>
+  </details>
+  <noscript>请在浏览器中启用 JavaScript 以运行此互动演示。</noscript>
+</main>
+
+<script>
+'use strict';
+
+// ============================================================================
+//  Pure statistical engine (tested directly by Node without DOM)
+// ============================================================================
+const PRESETS = {
+  sheet: {
+    name: '薄板厚度',
+    factorLabel: '机器（组间）',
+    unit: 'cm',
+    yLabel: '厚度（cm）',
+    desc: '三台机器各抽 5 块铝合金薄板，测量厚度（cm）。',
+    decimals: 3,
+    ssDecimals: 6,
+    baseY: [0.228, 0.276],
+    groups: [
+      { label: '机器 I',   values: [0.236, 0.238, 0.248, 0.245, 0.243] },
+      { label: '机器 II',  values: [0.257, 0.253, 0.255, 0.254, 0.261] },
+      { label: '机器 III', values: [0.258, 0.264, 0.259, 0.267, 0.262] }
+    ]
+  },
+  contrast: {
+    name: '甲、乙、丙对比',
+    factorLabel: '组别（组间）',
+    unit: '',
+    yLabel: '观测值',
+    desc: '三组均值固定为 4、6、8；把组内波动拖到 4.00 倍即得组内分散情形（F = 2.5）。',
+    decimals: 1,
+    ssDecimals: 2,
+    baseY: [0, 12],
+    groups: [
+      { label: '甲', values: [3.2, 3.4, 4.0, 4.6, 4.8] },
+      { label: '乙', values: [5.2, 5.4, 6.0, 6.6, 6.8] },
+      { label: '丙', values: [7.2, 7.4, 8.0, 8.6, 8.8] }
+    ]
+  },
+  pack: {
+    name: '四种食品包装',
+    factorLabel: '包装（组间）',
+    unit: '',
+    yLabel: '销量',
+    desc: '10 家商店试用四种包装（样本量不等：2, 3, 3, 2），比较平均销量。',
+    decimals: 1,
+    ssDecimals: 2,
+    baseY: [4, 34],
+    groups: [
+      { label: '包装 A₁', values: [12, 18] },
+      { label: '包装 A₂', values: [14, 12, 13] },
+      { label: '包装 A₃', values: [19, 17, 21] },
+      { label: '包装 A₄', values: [24, 30] }
+    ]
+  }
+};
+
+function logGamma(z) {
+  const c = [
+    676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+    9.9843695780195716e-6, 1.5056327351493116e-7
+  ];
+  if (z < 0.5) {
+    return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * z)) - logGamma(1 - z);
+  }
+  z -= 1;
+  let x = 0.99999999999980993;
+  for (let i = 0; i < c.length; i++) x += c[i] / (z + i + 1);
+  const t = z + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+
+function betaFraction(a, b, x) {
+  const tiny = 1e-300, eps = 3e-14;
+  let c = 1;
+  let d = 1 - (a + b) * x / (a + 1);
+  if (Math.abs(d) < tiny) d = tiny;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= 300; m++) {
+    let aa = m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m));
+    d = 1 + aa * d; if (Math.abs(d) < tiny) d = tiny;
+    c = 1 + aa / c; if (Math.abs(c) < tiny) c = tiny;
+    d = 1 / d;
+    h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+    d = 1 + aa * d; if (Math.abs(d) < tiny) d = tiny;
+    c = 1 + aa / c; if (Math.abs(c) < tiny) c = tiny;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) < eps) return h;
+  }
+  return h;
+}
+
+function regularizedBeta(x, a, b) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const logFront = logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log1p(-x);
+  const front = Math.exp(logFront);
+  if (x < (a + 1) / (a + b + 2)) {
+    return front * betaFraction(a, b, x) / a;
+  }
+  return 1 - front * betaFraction(b, a, 1 - x) / b;
+}
+
+function fUpperTail(f, d1, d2) {
+  if (Number.isNaN(f)) return NaN;
+  if (f <= 0) return 1;
+  if (!Number.isFinite(f)) return 0;
+  const x = d2 / (d2 + d1 * f);
+  return regularizedBeta(x, d2 / 2, d1 / 2);
+}
+
+function fPdf(x, d1, d2) {
+  if (x < 0) return 0;
+  if (x === 0) {
+    if (d1 < 2) return Infinity;
+    if (d1 === 2) return 1;
+    return 0;
+  }
+  const logVal =
+    logGamma((d1 + d2) / 2) - logGamma(d1 / 2) - logGamma(d2 / 2) +
+    (d1 / 2) * Math.log(d1 / d2) +
+    (d1 / 2 - 1) * Math.log(x) -
+    ((d1 + d2) / 2) * Math.log1p((d1 / d2) * x);
+  return Math.exp(logVal);
+}
+
+function fCritical(alpha, d1, d2) {
+  if (alpha <= 0) return Infinity;
+  if (alpha >= 1) return 0;
+  let low = 0, high = 1;
+  while (fUpperTail(high, d1, d2) > alpha && high < 1e12) high *= 2;
+  for (let i = 0; i < 85; i++) {
+    const mid = 0.5 * (low + high);
+    if (fUpperTail(mid, d1, d2) > alpha) low = mid;
+    else high = mid;
+  }
+  return 0.5 * (low + high);
+}
+
+function scaleDataset(baseGroups, betweenScale, withinScale) {
+  let n = 0, total = 0;
+  const baseMeans = baseGroups.map(g => {
+    const s = g.values.reduce((acc, v) => acc + v, 0);
+    n += g.values.length;
+    total += s;
+    return s / g.values.length;
+  });
+  const grandMean = total / n;
+  return baseGroups.map((g, gi) => {
+    const gm = baseMeans[gi];
+    const scaledMean = grandMean + betweenScale * (gm - grandMean);
+    return {
+      label: g.label,
+      values: g.values.map(v => scaledMean + withinScale * (v - gm))
+    };
+  });
+}
+
+function calcAnova(groups, alpha = 0.05) {
+  const r = groups.length;
+  let n = 0, total = 0;
+  const ns = [], means = [];
+  for (let i = 0; i < r; i++) {
+    const vals = groups[i].values;
+    const ni = vals.length;
+    let sum = 0;
+    for (let j = 0; j < ni; j++) sum += vals[j];
+    ns.push(ni);
+    means.push(sum / ni);
+    n += ni;
+    total += sum;
+  }
+  const grandMean = total / n;
+  let sa = 0, se = 0;
+  for (let i = 0; i < r; i++) {
+    const diffG = means[i] - grandMean;
+    sa += ns[i] * diffG * diffG;
+    const vals = groups[i].values;
+    for (let j = 0; j < vals.length; j++) {
+      const diffW = vals[j] - means[i];
+      se += diffW * diffW;
+    }
+  }
+  const st = sa + se;
+  const dfa = r - 1;
+  const dfe = n - r;
+  const dft = n - 1;
+  const msa = sa / dfa;
+  const mse = se / dfe;
+  let f;
+  if (mse === 0) f = msa === 0 ? 0 : Infinity;
+  else f = msa / mse;
+  const crit = fCritical(alpha, dfa, dfe);
+  const p = fUpperTail(f, dfa, dfe);
+  const reject = f > crit;
+  return { r, n, ns, means, grandMean, sa, se, st, dfa, dfe, dft, msa, mse, f, crit, p, reject };
+}
+
+// BEGIN UI
+const $ = id => document.getElementById(id);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function el(tag, attrs = {}, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function fmtNum(val, digits) {
+  if (!Number.isFinite(val)) return '∞';
+  return val.toFixed(digits);
+}
+
+function fmtP(p) {
+  if (p < 0.0001) {
+    if (p === 0) return '< 0.0001';
+    const exp = Math.floor(Math.log10(p));
+    const mant = p / Math.pow(10, exp);
+    return mant.toFixed(2) + ' × 10^' + exp;
+  }
+  return p.toFixed(4);
+}
+
+function niceTicks(min, max, count = 5) {
+  const span = max - min;
+  if (span <= 0) return [min];
+  const rawStep = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  let step;
+  if (norm <= 1.5) step = 1 * mag;
+  else if (norm <= 3) step = 2 * mag;
+  else if (norm <= 7) step = 5 * mag;
+  else step = 10 * mag;
+  const start = Math.ceil(min / step) * step;
+  const ticks = [];
+  for (let v = start; v <= max + step * 1e-6; v += step) {
+    ticks.push(Math.abs(v) < 1e-12 ? 0 : Number(v.toPrecision(10)));
+  }
+  return ticks;
+}
+
+const state = {
+  presetKey: 'sheet',
+  betweenScale: 1,
+  withinScale: 1,
+  alpha: 0.05,
+  showDecomp: false,
+  selectedPoint: null
+};
+
+function defaultHighlightPoint(groups, means, grandMean) {
+  let best = { gi: 0, oi: 0, score: -1 };
+  groups.forEach((g, gi) => {
+    g.values.forEach((v, oi) => {
+      const score = Math.abs(v - grandMean) + 0.4 * Math.abs(v - means[gi]);
+      if (score > best.score) best = { gi, oi, score };
+    });
+  });
+  return { gi: best.gi, oi: best.oi };
+}
+
+function renderDotChart(preset, groups, anova) {
+  const svg = $('dot-chart');
+  svg.innerHTML = '';
+  const W = 620, H = 368;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  const pad = { l: 64, r: 26, t: 22, b: 42 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  let yMin = preset.baseY[0], yMax = preset.baseY[1];
+  let expanded = false;
+  groups.forEach(g => g.values.forEach(v => {
+    if (v < yMin) { yMin = v; expanded = true; }
+    if (v > yMax) { yMax = v; expanded = true; }
+  }));
+  if (expanded) {
+    const margin = (yMax - yMin) * 0.08 || 1;
+    yMin -= margin;
+    yMax += margin;
+  }
+
+  const xOf = gi => pad.l + ((gi + 0.5) / groups.length) * pw;
+  const yOf = v => pad.t + ((yMax - v) / (yMax - yMin)) * ph;
+
+  niceTicks(yMin, yMax, 5).forEach(t => {
+    const y = yOf(t);
+    svg.appendChild(el('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, class: 'grid-line' }));
+    svg.appendChild(el('line', { x1: pad.l - 5, x2: pad.l, y1: y, y2: y, class: 'axis-line' }));
+    svg.appendChild(el('text', { x: pad.l - 9, y: y + 4, 'text-anchor': 'end' }, t.toFixed(preset.decimals)));
+  });
+
+  svg.appendChild(el('line', { x1: pad.l, x2: pad.l, y1: pad.t, y2: H - pad.b, class: 'axis-line' }));
+  svg.appendChild(el('line', { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, class: 'axis-line' }));
+  svg.appendChild(el('text', {
+    x: 16, y: pad.t + ph / 2,
+    transform: `rotate(-90 16 ${pad.t + ph / 2})`,
+    'text-anchor': 'middle', class: 'label-ink'
+  }, preset.yLabel));
+
+  const gy = yOf(anova.grandMean);
+  svg.appendChild(el('line', { x1: pad.l, x2: W - pad.r, y1: gy, y2: gy, class: 'grand-mean' }));
+  svg.appendChild(el('text', { x: W - pad.r - 4, y: gy - 6, 'text-anchor': 'end' }, '总均值 ' + fmtNum(anova.grandMean, preset.decimals)));
+
+  const activePt = state.showDecomp
+    ? (state.selectedPoint && groups[state.selectedPoint.gi] && groups[state.selectedPoint.gi].values[state.selectedPoint.oi] !== undefined
+        ? state.selectedPoint
+        : defaultHighlightPoint(groups, anova.means, anova.grandMean))
+    : null;
+
+  const barHalf = Math.min(34, pw / (groups.length * 4.4));
+  groups.forEach((g, gi) => {
+    const cx = xOf(gi);
+    svg.appendChild(el('line', { x1: cx, x2: cx, y1: H - pad.b, y2: H - pad.b + 5, class: 'axis-line' }));
+    svg.appendChild(el('text', { x: cx, y: H - pad.b + 22, 'text-anchor': 'middle', class: 'label-ink' }, g.label));
+
+    const my = yOf(anova.means[gi]);
+    svg.appendChild(el('line', { x1: cx - barHalf, x2: cx + barHalf, y1: my, y2: my, class: 'group-mean' }));
+    svg.appendChild(el('text', { x: cx + barHalf + 6, y: my + 4, 'text-anchor': 'start', class: 'label-red' }, fmtNum(anova.means[gi], preset.decimals)));
+
+    const pts = g.values.map((v, oi) => ({ v, oi, y: yOf(v), dx: 0 }));
+    const sorted = [...pts].sort((a, b) => a.y - b.y);
+    for (let k = 1; k < sorted.length; k++) {
+      if (Math.abs(sorted[k].y - sorted[k - 1].y) < 7) {
+        sorted[k].dx = sorted[k - 1].dx <= 0 ? 7 : -7;
+      }
+    }
+
+    if (activePt && activePt.gi === gi) {
+      const target = pts[activePt.oi];
+      const bx = cx - barHalf - 10;
+      const px = cx + target.dx;
+      svg.appendChild(el('line', { x1: bx, x2: bx, y1: gy, y2: target.y, class: 'decomp-total' }));
+      svg.appendChild(el('line', { x1: cx - 12, x2: cx - 12, y1: gy, y2: my, class: 'decomp-between' }));
+      svg.appendChild(el('line', { x1: px, x2: px, y1: my, y2: target.y, class: 'decomp-within' }));
+      if (Math.abs(gy - my) > 14) {
+        svg.appendChild(el('text', { x: cx - 18, y: (gy + my) / 2 + 4, 'text-anchor': 'end', class: 'label-orange' }, '组间'));
+      }
+      if (Math.abs(my - target.y) > 14) {
+        svg.appendChild(el('text', { x: px + 9, y: (my + target.y) / 2 + 4, 'text-anchor': 'start', class: 'label-blue' }, '组内'));
+      }
+    }
+
+    pts.forEach(pt => {
+      const isSel = activePt && activePt.gi === gi && activePt.oi === pt.oi;
+      const dot = el('circle', {
+        cx: cx + pt.dx, cy: pt.y,
+        r: isSel ? 6.2 : 4.8,
+        class: isSel ? 'obs-dot selected' : 'obs-dot',
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${g.label} 第 ${pt.oi + 1} 个观测：${fmtNum(pt.v, preset.decimals)}`
+      });
+      const onPick = () => {
+        if (state.showDecomp && state.selectedPoint && state.selectedPoint.gi === gi && state.selectedPoint.oi === pt.oi) {
+          state.showDecomp = false;
+          $('show-decomp').checked = false;
+        } else {
+          state.selectedPoint = { gi, oi: pt.oi };
+          state.showDecomp = true;
+          $('show-decomp').checked = true;
+        }
+        update();
+      };
+      dot.addEventListener('click', onPick);
+      dot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } });
+      svg.appendChild(dot);
+    });
+  });
+
+  const foot = $('dot-foot');
+  if (activePt) {
+    const g = groups[activePt.gi];
+    const v = g.values[activePt.oi];
+    const gm = anova.means[activePt.gi];
+    const d = preset.decimals;
+    foot.innerHTML =
+      `已选 <strong>${g.label} 第 ${activePt.oi + 1} 点</strong>（${fmtNum(v, d)}）：` +
+      `总偏离 ${fmtNum(v - anova.grandMean, d)} = ` +
+      `<span class="c-orange">组间 ${fmtNum(gm - anova.grandMean, d)}</span> + ` +
+      `<span class="c-blue">组内 ${fmtNum(v - gm, d)}</span>` +
+      (expanded ? ' <span class="muted">· 纵轴已自动扩展</span>' : '');
+  } else {
+    foot.innerHTML =
+      `当前 <strong>MS<sub>A</sub> = ${fmtNum(anova.msa, preset.ssDecimals)}</strong>，` +
+      `<strong>MS<sub>E</sub> = ${fmtNum(anova.mse, preset.ssDecimals)}</strong>` +
+      (expanded ? ' <span class="muted">· 纵轴已自动扩展以完整显示所有点</span>' : ' <span class="muted">· 拖动上方两个滑块分别隔离组间与组内效应</span>');
+  }
+}
+
+function renderFChart(anova) {
+  const svg = $('f-chart');
+  svg.innerHTML = '';
+  const W = 520, H = 186;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const pad = { l: 38, r: 22, t: 22, b: 34 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  const { dfa, dfe, crit, f, reject } = anova;
+  const xMax = Math.max(crit * 2.2, 8);
+  const steps = 160;
+  const xStart = dfa === 1 ? 0.03 : 0;
+  const pts = [];
+  let yPeak = 0;
+  for (let i = 0; i <= steps; i++) {
+    const x = xStart + (xMax - xStart) * (i / steps);
+    const y = fPdf(x, dfa, dfe);
+    if (Number.isFinite(y)) { pts.push([x, y]); if (y > yPeak) yPeak = y; }
+  }
+  const yMax = (yPeak || 1) * 1.15;
+  const xOf = x => pad.l + (x / xMax) * pw;
+  const yOf = y => pad.t + (1 - y / yMax) * ph;
+
+  const tailPts = [[xOf(crit), yOf(0)]];
+  const tailStart = Math.max(crit, xStart);
+  for (let i = 0; i <= 70; i++) {
+    const x = tailStart + (xMax - tailStart) * (i / 70);
+    tailPts.push([xOf(x), yOf(fPdf(x, dfa, dfe))]);
+  }
+  tailPts.push([xOf(xMax), yOf(0)]);
+  svg.appendChild(el('polygon', {
+    points: tailPts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' '),
+    fill: 'rgba(163,46,46,0.28)'
+  }));
+  svg.appendChild(el('line', { x1: xOf(crit), x2: xOf(xMax), y1: yOf(0), y2: yOf(0), stroke: '#a32e2e', 'stroke-width': 3 }));
+
+  const pathD = pts.map((p, idx) => (idx === 0 ? 'M' : 'L') + xOf(p[0]).toFixed(2) + ' ' + yOf(p[1]).toFixed(2)).join(' ');
+  svg.appendChild(el('path', { d: pathD, class: 'f-curve' }));
+
+  svg.appendChild(el('line', { x1: pad.l, x2: pad.l, y1: pad.t, y2: yOf(0), class: 'axis-line' }));
+  svg.appendChild(el('line', { x1: pad.l, x2: W - pad.r, y1: yOf(0), y2: yOf(0), class: 'axis-line' }));
+  niceTicks(0, xMax, 5).forEach(t => {
+    const x = xOf(t);
+    svg.appendChild(el('line', { x1: x, x2: x, y1: yOf(0), y2: yOf(0) + 5, class: 'axis-line' }));
+    svg.appendChild(el('text', { x, y: yOf(0) + 19, 'text-anchor': 'middle' }, String(t)));
+  });
+
+  const cx = xOf(crit);
+  svg.appendChild(el('line', { x1: cx, x2: cx, y1: yOf(0), y2: pad.t + ph * 0.38, class: 'crit-line' }));
+  svg.appendChild(el('text', { x: cx + 4, y: pad.t + ph * 0.34, 'text-anchor': 'start', class: 'label-red' }, `临界值 ${crit.toFixed(2)}（α=${state.alpha}）`));
+
+  if (f <= xMax) {
+    const fx = xOf(f);
+    svg.appendChild(el('line', { x1: fx, x2: fx, y1: yOf(0), y2: pad.t + 16, class: reject ? 'obs-f-line rejected' : 'obs-f-line' }));
+    svg.appendChild(el('circle', { cx: fx, cy: yOf(0), r: 4, fill: reject ? '#a32e2e' : '#1d2c3b' }));
+    const anchor = fx > W - pad.r - 90 ? 'end' : (fx < pad.l + 70 ? 'start' : 'middle');
+    const tx = anchor === 'end' ? fx - 6 : (anchor === 'start' ? fx + 6 : fx);
+    svg.appendChild(el('text', { x: tx, y: pad.t + 10, 'text-anchor': anchor, class: reject ? 'label-red' : 'label-ink' }, `观测 F = ${f.toFixed(2)}`));
+  } else {
+    const ax1 = W - pad.r - 58, ax2 = W - pad.r - 4, ay = pad.t + 18;
+    svg.appendChild(el('line', { x1: ax1, x2: ax2, y1: ay, y2: ay, stroke: '#a32e2e', 'stroke-width': 2 }));
+    svg.appendChild(el('polygon', { points: `${ax2},${ay} ${ax2 - 8},${ay - 4} ${ax2 - 8},${ay + 4}`, fill: '#a32e2e' }));
+    svg.appendChild(el('text', { x: ax2, y: ay - 8, 'text-anchor': 'end', class: 'label-red' }, `观测 F = ${fmtNum(f, 2)}（远在右侧拒绝域内）`));
+  }
+}
+
+function update() {
+  const preset = PRESETS[state.presetKey];
+  const groups = scaleDataset(preset.groups, state.betweenScale, state.withinScale);
+  const anova = calcAnova(groups, state.alpha);
+  const ssd = preset.ssDecimals;
+
+  $('preset-desc').textContent = preset.desc;
+  $('row-factor-name').textContent = preset.factorLabel;
+  $('tb-sa').textContent = fmtNum(anova.sa, ssd);
+  $('tb-se').textContent = fmtNum(anova.se, ssd);
+  $('tb-st').textContent = fmtNum(anova.st, ssd);
+  $('tb-dfa').textContent = String(anova.dfa);
+  $('tb-dfe').textContent = String(anova.dfe);
+  $('tb-dft').textContent = String(anova.dft);
+  $('tb-msa').textContent = fmtNum(anova.msa, ssd);
+  $('tb-mse').textContent = fmtNum(anova.mse, ssd);
+  $('tb-f').textContent = fmtNum(anova.f, 2);
+  $('tb-f').className = anova.reject ? 'hl-f rejected' : 'hl-f';
+
+  const shareA = anova.st > 0 ? (anova.sa / anova.st) * 100 : 0;
+  const shareE = anova.st > 0 ? (anova.se / anova.st) * 100 : 100;
+  $('share-a-bar').style.width = shareA.toFixed(2) + '%';
+  $('share-e-bar').style.width = shareE.toFixed(2) + '%';
+  $('share-a-text').textContent = `组间 ${shareA.toFixed(1)}%`;
+  $('share-e-text').textContent = `组内 ${shareE.toFixed(1)}%`;
+
+  $('kpi-f').textContent = fmtNum(anova.f, 2);
+  $('kpi-crit-label').textContent = `F_${state.alpha}(${anova.dfa}, ${anova.dfe})`;
+  $('kpi-crit').textContent = anova.crit.toFixed(2);
+  $('kpi-p').textContent = fmtP(anova.p);
+  const strip = $('verdict-strip');
+  const pill = $('decision-pill');
+  strip.className = anova.reject ? 'verdict-strip is-reject' : 'verdict-strip is-keep';
+  pill.className = anova.reject ? 'decision-pill reject' : 'decision-pill keep';
+  pill.textContent = anova.reject ? '拒绝 H₀' : '不拒绝 H₀';
+  $('f-chart-title').textContent = `原假设下的参考分布 F(${anova.dfa}, ${anova.dfe})`;
+
+  renderDotChart(preset, groups, anova);
+  renderFChart(anova);
+}
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.presetKey = btn.dataset.preset;
+    state.betweenScale = 1;
+    state.withinScale = 1;
+    state.selectedPoint = null;
+    $('between-range').value = '1.00';
+    $('between-num').value = '1.00';
+    $('within-range').value = '1.00';
+    $('within-num').value = '1.00';
+    document.querySelectorAll('.preset-btn').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    update();
+  });
+});
+
+function syncScale(which, rawVal) {
+  const min = which === 'between' ? 0 : 0.2;
+  const max = which === 'between' ? 2.5 : 5;
+  let v = Number(rawVal);
+  if (!Number.isFinite(v)) return;
+  v = Math.min(max, Math.max(min, v));
+  if (which === 'between') state.betweenScale = v;
+  else state.withinScale = v;
+  $(which + '-range').value = v.toFixed(2);
+  $(which + '-num').value = v.toFixed(2);
+  update();
+}
+
+$('between-range').addEventListener('input', e => syncScale('between', e.target.value));
+$('between-num').addEventListener('change', e => syncScale('between', e.target.value));
+$('within-range').addEventListener('input', e => syncScale('within', e.target.value));
+$('within-num').addEventListener('change', e => syncScale('within', e.target.value));
+$('alpha-select').addEventListener('change', e => { state.alpha = Number(e.target.value); update(); });
+$('show-decomp').addEventListener('change', e => { state.showDecomp = e.target.checked; update(); });
+$('reset-explore').addEventListener('click', () => {
+  state.betweenScale = 1;
+  state.withinScale = 1;
+  state.alpha = 0.05;
+  $('between-range').value = '1.00';
+  $('between-num').value = '1.00';
+  $('within-range').value = '1.00';
+  $('within-num').value = '1.00';
+  $('alpha-select').value = '0.05';
+  update();
+});
+
+update();
+</script>
+</body>
+</html>

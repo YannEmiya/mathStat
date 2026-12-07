@@ -14,6 +14,7 @@
 - `ci.html`：[置信区间与重复抽样](https://yannemiya.github.io/mathStat/ci.html)。
 - `power.html`：[洗衣粉包装：假设检验与两类错误](https://yannemiya.github.io/mathStat/power.html)。
 - `tea.html`：[女士品茶：从猜测到假设检验](https://yannemiya.github.io/mathStat/tea.html)。
+- `anova.html`：[单因素方差分析：组间差距与组内波动](https://yannemiya.github.io/mathStat/anova.html)。
 
 ## 经验分布函数与总体分布函数
 
@@ -82,6 +83,14 @@
 - 大 n 时放大主要概率范围；所有错误概率按完整分布计算。网页可离线打开。
 - 链接附加 `#rule` 或 `#errors` 可直接打开判断规则或两类错误界面。
 
+## 单因素方差分析：组间差距与组内波动
+
+- 内置薄板厚度（等样本量）、甲乙丙对比与四种食品包装（不等样本量）三套案例。
+- 提供「组间差距倍数」（保持组内散布与 $MS_E$ 不变）与「组内波动倍数」（保持各组均值与 $MS_A$ 不变）两个滑块，可分别观察两类波动对 $F$ 值、$p$ 值和检验结论的影响。
+- 点击任意蓝点或勾选“显示单点偏离拆解”，可查看该点总偏离如何拆分为组间偏离与组内偏离。
+- 右侧实时联动展示方差分析表、总平方和比例条与 $F$ 分布右侧拒绝域，支持切换显著性水平 $\alpha$（0.10、0.05、0.01）。
+- 页面可离线打开，不依赖外部脚本或网络服务。
+
 ## GitHub Pages
 
 仓库中只有可公开的静态网页及说明，不需要构建步骤。GitHub Pages 已启用，
@@ -96,7 +105,8 @@
 `estimators.html` 对应 `../interact/估计量的比较.html`，
 `ci.html` 对应 `../interact/置信区间.html`，
 `power.html` 对应 `../interact/两类错误与检验功效.html`，
-`tea.html` 对应 `../interact/女士品茶.html`。网页版另有返回索引的导航；
+`tea.html` 对应 `../interact/女士品茶.html`，
+`anova.html` 对应 `../interact/单因素方差分析.html`。网页版另有返回索引的导航；
 修改演示后，应同步更新对应的本地版和网页版正文与脚本，再检查并发布。
 演示页不标注课件章节号。新增演示时在 `index.html` 的列表中添加链接。
 不要把教材、点名册或其他备课资料加入此仓库。
